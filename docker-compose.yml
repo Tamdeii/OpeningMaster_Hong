@@ -1,0 +1,15 @@
+services:
+  openingmaster:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET in .env or environment}"
+      DATABASE_PATH: "/data/openingmaster.db"
+    volumes:
+      - openingmaster_data:/data
+    restart: unless-stopped
+
+volumes:
+  openingmaster_data:
