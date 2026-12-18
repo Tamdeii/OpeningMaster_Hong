@@ -31,7 +31,6 @@ COPY --from=dependencies /app/node_modules ./node_modules
 COPY --from=backend-builder /app/server/dist ./server/dist
 COPY --from=frontend-builder /app/dist ./dist
 RUN mkdir -p /data
-VOLUME ["/data"]
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD wget -qO- http://127.0.0.1:${PORT}/api/health || exit 1
