@@ -53,7 +53,7 @@ export function ChessBoard({ game, orientation='w', selected, legalMoves=[], arr
       const rank=orientation==='w'?8-row:row+1;
       handleDrop(`${files[fileIndex]}${rank}`);
     }}>
-      <div className="chess-board">
+      <div className="chess-board" role="grid" aria-label="Chess board">
         {orderedRows.map((row,rowIndex)=>row.map((piece,colIndex)=>{
           const rank = orientation === 'w' ? 8-rowIndex : rowIndex+1;
           const fileIndex = orientation === 'w' ? colIndex : 7-colIndex;
@@ -64,7 +64,7 @@ export function ChessBoard({ game, orientation='w', selected, legalMoves=[], arr
           const isLegal = legalMoves.some((move)=>move.to===square);
           const capture = isLegal && piece;
           return (
-            <div key={square} className={`square ${isLight?'light':'dark'}${isLast?' last':''}${selected===square?' selected':''}`}
+            <div key={square} role="gridcell" aria-label={`${square}${piece ? ` ${piece.color === 'w' ? 'white' : 'black'} ${piece.type}` : ''}`} className={`square ${isLight?'light':'dark'}${isLast?' last':''}${selected===square?' selected':''}`}
               onClick={()=>onSquareClick?.(square)}
               onDragEnter={(event)=>event.preventDefault()}
               onDragOverCapture={(event)=>event.preventDefault()}

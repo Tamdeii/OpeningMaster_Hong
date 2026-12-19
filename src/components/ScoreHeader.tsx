@@ -12,7 +12,7 @@ interface Props {
 export function ScoreHeader({ state, dueCount, sound, locale, onSound, onLocale }: Props) {
   return (
     <header className="topbar">
-      <div className="brand">OpeningMaster</div>
+      <div className="brand">Memorize Chess Opening with Hong</div>
       <div className="stat-pill"><span>Opening Elo</span><strong>{state.openingElo}</strong></div>
       <div className="stat-pill"><span>Tactic Elo</span><strong>{state.tacticElo}</strong></div>
       <div className="stat-pill"><span>Points</span><strong>{state.points}</strong></div>
