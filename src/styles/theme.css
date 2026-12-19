@@ -46,7 +46,7 @@ button{font:inherit}
 .square.light .coordinate{color:#8f6445}.square.dark .coordinate{color:#f4e3c9}
 .piece{position:absolute;z-index:5;width:12.5%;height:12.5%;display:flex;align-items:center;justify-content:center;transition:left 160ms cubic-bezier(.2,.8,.2,1),top 160ms cubic-bezier(.2,.8,.2,1),transform 100ms ease;cursor:grab}
 .piece.dragging{transform:scale(1.15);filter:drop-shadow(0 5px 4px rgba(0,0,0,.35));z-index:10}
-.piece svg{width:94%;height:94%;pointer-events:none}
+.piece img{width:94%;height:94%;object-fit:contain;pointer-events:none}
 .piece .chess-piece-art{filter:drop-shadow(0 1px 1px rgba(0,0,0,.26))}
 .badge{position:absolute;z-index:12;right:-2px;top:-2px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:white;font-size:12px;font-weight:900;border:1px solid rgba(0,0,0,.15);animation:badge-pop 240ms cubic-bezier(.2,1.5,.5,1)}
 .badge.book{background:#a88865}.badge.best{background:#81b64c}.badge.mistake{background:#ca3431}

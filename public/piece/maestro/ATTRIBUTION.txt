@@ -1,0 +1,8 @@
+Maestro chess piece set by sadsnake1
+
+Source: https://github.com/lichess-org/lila/tree/master/public/piece/maestro
+Source revision: e3d5db6a1e911daca10dcb10c9cd7deeaf802ee1
+License: Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+License URL: https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+The SVG files in this directory are copied without modification.
