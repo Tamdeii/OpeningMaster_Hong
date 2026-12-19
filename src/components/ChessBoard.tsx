@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
 import type { Chess } from 'chess.js';
 import type { Color, MoveBadgeType, MoveInput, Square } from '../types/chess';
+import { ArrowOverlay, type ArrowInput } from './ArrowOverlay';
 import { ChessPieces } from './ChessPieces';
 import { getBoardMatrix } from '../engine/boardEngine';
 
-export interface ArrowInput { from: Square; to: Square; color: 'orange' | 'green' }
 interface Props {
   game: Chess;
   orientation?: Color;
+  interactive?: boolean;
   selected?: Square | null;
   legalMoves?: MoveInput[];
   arrows?: ArrowInput[];
@@ -19,7 +20,7 @@ interface Props {
 }
 
 const files = ['a','b','c','d','e','f','g','h'];
-export function ChessBoard({ game, orientation='w', selected, legalMoves=[], arrows=[], badge, lastMove, shake=false, onSquareClick, onMove }: Props) {
+export function ChessBoard({ game, orientation='w', interactive=true, selected, legalMoves=[], arrows=[], badge, lastMove, shake=false, onSquareClick, onMove }: Props) {
   const matrix = useMemo(() => getBoardMatrix(game), [game]);
   const [dragSquare, setDragSquare] = useState<Square | null>(null);
   const orderedRows = orientation === 'w' ? matrix : [...matrix].reverse();
@@ -38,12 +39,16 @@ export function ChessBoard({ game, orientation='w', selected, legalMoves=[], arr
   })).filter(Boolean);
 
   const handleDrop = (to: Square) => {
+    if (!interactive) {
+      setDragSquare(null);
+      return;
+    }
     if (dragSquare && dragSquare !== to) onMove?.(dragSquare, to);
     setDragSquare(null);
   };
 
   return (
-    <div className={`board-wrap${shake ? ' shake' : ''}`} onDragOver={(event)=>event.preventDefault()} onDrop={(event)=>{
+    <div className={`board-wrap${shake ? ' shake' : ''}${interactive ? '' : ' disabled'}`} aria-disabled={!interactive} onDragOver={interactive ? (event)=>event.preventDefault() : undefined} onDrop={interactive ? (event)=>{
       event.preventDefault();
       if (!dragSquare) return;
       const rect=event.currentTarget.getBoundingClientRect();
@@ -52,7 +57,7 @@ export function ChessBoard({ game, orientation='w', selected, legalMoves=[], arr
       const fileIndex=orientation==='w'?col:7-col;
       const rank=orientation==='w'?8-row:row+1;
       handleDrop(`${files[fileIndex]}${rank}`);
-    }}>
+    } : undefined}>
       <div className="chess-board" role="grid" aria-label="Chess board">
         {orderedRows.map((row,rowIndex)=>row.map((piece,colIndex)=>{
           const rank = orientation === 'w' ? 8-rowIndex : rowIndex+1;
@@ -65,10 +70,10 @@ export function ChessBoard({ game, orientation='w', selected, legalMoves=[], arr
           const capture = isLegal && piece;
           return (
             <div key={square} role="gridcell" aria-label={`${square}${piece ? ` ${piece.color === 'w' ? 'white' : 'black'} ${piece.type}` : ''}`} className={`square ${isLight?'light':'dark'}${isLast?' last':''}${selected===square?' selected':''}`}
-              onClick={()=>onSquareClick?.(square)}
-              onDragEnter={(event)=>event.preventDefault()}
-              onDragOverCapture={(event)=>event.preventDefault()}
-              onDrop={(event)=>{event.preventDefault();handleDrop(square)}}>
+              onClick={interactive ? ()=>onSquareClick?.(square) : undefined}
+              onDragEnter={interactive ? (event)=>event.preventDefault() : undefined}
+              onDragOverCapture={interactive ? (event)=>event.preventDefault() : undefined}
+              onDrop={interactive ? (event)=>{event.preventDefault();handleDrop(square)} : undefined}>
               {rowIndex === 7 && <span className="coordinate file">{files[fileIndex]}</span>}
               {colIndex === 0 && <span className="coordinate rank">{rank}</span>}
               {isLegal && <span className={capture?'capture-ring':'legal-dot'} />}
@@ -82,25 +87,15 @@ export function ChessBoard({ game, orientation='w', selected, legalMoves=[], arr
         return (
           <div key={piece.square} className={`piece${dragSquare===piece.square?' dragging':''}`}
             style={piecePosition(piece.square)}
-            draggable
-            onDragStart={(event)=>{setDragSquare(piece.square);event.dataTransfer.effectAllowed='move'}}
+            draggable={interactive}
+            onDragStart={interactive ? (event)=>{setDragSquare(piece.square);event.dataTransfer.effectAllowed='move'} : undefined}
             onDragEnd={()=>setDragSquare(null)}
-            onClick={(event)=>{event.stopPropagation();onSquareClick?.(piece.square)}}>
+            onClick={interactive ? (event)=>{event.stopPropagation();onSquareClick?.(piece.square)} : undefined}>
             <ChessPieces type={piece.type} color={piece.color}/>
           </div>
         );
       })}
-      {arrows.length>0 && <svg className="arrow-overlay" viewBox="0 0 800 800">
-        <defs>
-          <marker id="arrow-orange" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12 z" fill="rgba(255,170,0,.82)"/></marker>
-          <marker id="arrow-green" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12 z" fill="rgba(129,182,76,.85)"/></marker>
-        </defs>
-        {arrows.map((arrow,index)=>{
-          const point=(square:Square)=>{const file=files.indexOf(square[0]);const rank=Number(square[1])-1;return [(orientation==='w'?file:7-file)*100+50,(orientation==='w'?7-rank:rank)*100+50]};
-          const [x1,y1]=point(arrow.from);const [x2,y2]=point(arrow.to);
-          return <line key={index} x1={x1} y1={y1} x2={x2} y2={y2} stroke={arrow.color==='orange'?'rgba(255,170,0,.82)':'rgba(129,182,76,.85)'} strokeWidth="16" strokeLinecap="round" markerEnd={`url(#arrow-${arrow.color})`}/>;
-        })}
-      </svg>}
+      {arrows.length > 0 && <ArrowOverlay arrows={arrows} orientation={orientation} />}
     </div>
   );
 }

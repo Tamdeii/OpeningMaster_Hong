@@ -1,4 +1,6 @@
+import { Chess } from 'chess.js';
 import type { OpeningFamily, MoveTreeNode } from '../types/chess.js';
+import ecoRootOpenings from './eco-extended-openings.json' with { type: 'json' };
 
 function line(moves: Array<[string, string, string?]>): MoveTreeNode {
   let root: MoveTreeNode | undefined;
@@ -9,7 +11,7 @@ function line(moves: Array<[string, string, string?]>): MoveTreeNode {
   return root!;
 }
 
-export const openings: OpeningFamily[] = [
+const curatedOpenings: OpeningFamily[] = [
   {
     id: 'queens-gambit',
     name: "Queen's Gambit",
@@ -100,3 +102,163 @@ export const openings: OpeningFamily[] = [
     }],
   },
 ];
+
+const MAX_OPENING_PLIES = 30;
+const DEFAULT_OPENING_ELO = 1500;
+const BLACK_OPENING_IDS = new Set([
+  'eco-modern-defense',
+  'eco-benoni-defense',
+  'eco-indian-defense',
+  'eco-pseudo-queen-s-indian-defense',
+  'eco-east-indian-defense',
+  'eco-old-indian-defense',
+  'eco-benko-gambit',
+  'eco-benoni',
+  'eco-dutch-defense',
+  'eco-scandinavian-defense',
+  'eco-alekhine-defense',
+  'eco-pirc-defense',
+  'eco-caro-kann-defense',
+  'eco-sicilian',
+  'eco-kgd',
+  'eco-philidor-defense',
+  'eco-petrov-s-defense',
+  'eco-slav-defense',
+  'eco-tarrasch-defense',
+  'eco-semi-slav-defense',
+  'eco-qgd',
+  'eco-neo-gr-nfeld-defense',
+  'eco-neo-gruenfeld',
+  'eco-gr-nfeld-defense',
+  'eco-gruenfeld',
+  'eco-bogo-indian-defense',
+  'eco-queen-s-indian-defense',
+  'eco-nimzo-indian-defense',
+  'eco-nimzo-indian',
+  'eco-king-s-indian-defense',
+  'eco-king-s-indian',
+]);
+
+function getFamilyName(name: string): string {
+  return name
+    .split(/[:,]/, 1)[0]
+    .trim()
+    .replace(/\s+(?:Accepted|Declined)$/i, '')
+    .trim();
+}
+
+function getFamilyKey(name: string): string {
+  return getFamilyName(name).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function getSlug(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+function getMainlineKey(root: MoveTreeNode): string {
+  const moves: string[] = [];
+  let node: MoveTreeNode | undefined = root;
+  while (node) {
+    moves.push(node.uci);
+    node = node.children[0];
+  }
+  return moves.join(' ');
+}
+
+function parseMainline(moves: string): { root: MoveTreeNode; key: string } {
+  const sans = moves
+    .replace(/\{[^}]*\}/g, '')
+    .replace(/\d+\.(?:\.\.)?/g, '')
+    .trim()
+    .split(/\s+/)
+    .filter((token) => token && !['1-0', '0-1', '1/2-1/2', '*'].includes(token))
+    .slice(0, MAX_OPENING_PLIES);
+  const game = new Chess();
+  const nodes: MoveTreeNode[] = [];
+  const uciMoves: string[] = [];
+
+  for (const san of sans) {
+    try {
+      const move = game.move(san, { strict: false });
+      const uci = `${move.from}${move.to}${move.promotion ?? ''}`;
+      nodes.push({ uci, san: move.san, children: [] });
+      uciMoves.push(uci);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(`Invalid ECO move "${san}" in "${moves}": ${detail}`);
+    }
+  }
+
+  if (nodes.length === 0) {
+    throw new Error(`ECO opening line is empty: "${moves}"`);
+  }
+
+  nodes.forEach((node, index) => {
+    if (index < nodes.length - 1) node.children.push(nodes[index + 1]);
+  });
+
+  return { root: nodes[0], key: uciMoves.join(' ') };
+}
+
+interface EcoFamilyGroup {
+  name: string;
+  eco: string;
+  variations: Array<{ variation: OpeningFamily['variations'][number]; lineKey: string }>;
+}
+
+function buildOpenings(): OpeningFamily[] {
+  const groups = new Map<string, EcoFamilyGroup>();
+
+  for (const record of ecoRootOpenings) {
+    const name = getFamilyName(record.name);
+    const key = getFamilyKey(record.name);
+    const group: EcoFamilyGroup = groups.get(key) ?? { name, eco: record.eco, variations: [] };
+    const parsed = parseMainline(record.moves);
+    const lineKey = parsed.key;
+    const label = record.name.startsWith(name)
+      ? record.name.slice(name.length).replace(/^[\s,:-]+/, '').trim()
+      : record.name;
+    group.variations.push({
+      variation: {
+        id: `eco-${record.eco.toLowerCase()}`,
+        name: `${label || 'Main line'} (${record.eco})`,
+        eloRating: DEFAULT_OPENING_ELO,
+        root: parsed.root,
+      },
+      lineKey,
+    });
+
+    groups.set(key, group);
+  }
+
+  const curatedKeys = new Set(curatedOpenings.map((item) => getFamilyKey(item.name)));
+  const mergedCurated = curatedOpenings.map((family) => {
+    const group = groups.get(getFamilyKey(family.name));
+    if (!group) return family;
+
+    const existingLines = new Set(family.variations.map((item) => getMainlineKey(item.root)));
+    const additions = group.variations
+      .filter((item) => !existingLines.has(item.lineKey))
+      .map((item) => item.variation);
+
+    return { ...family, eco: group.eco, variations: [...family.variations, ...additions] };
+  });
+
+  const additionalFamilies = [...groups.entries()]
+    .filter(([key]) => !curatedKeys.has(key))
+    .map(([, group]): OpeningFamily => {
+      const id = `eco-${getSlug(group.name)}`;
+      return {
+        id,
+        name: group.name,
+        eco: group.eco,
+        color: BLACK_OPENING_IDS.has(id) ? 'b' : 'w',
+        descriptionKey: 'opening_database_description',
+        variations: group.variations.map((item) => item.variation),
+      };
+    });
+
+  return [...mergedCurated, ...additionalFamilies];
+}
+
+export const openings = buildOpenings();

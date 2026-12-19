@@ -1,6 +1,7 @@
 export interface UserProfile {
   id: number;
   username: string;
+  name: string;
   openingElo: number;
   tacticElo: number;
   points: number;
@@ -38,4 +39,21 @@ export function register(username: string, password: string) {
     method: 'POST',
     body: JSON.stringify({ username, password }),
   });
+}
+
+export function updateProfile(
+  token: string,
+  profile: { username: string; name: string; currentPassword: string; newPassword?: string },
+) {
+  return apiRequest<UserProfile>('/api/auth/me', {
+    method: 'PATCH',
+    body: JSON.stringify(profile),
+  }, token);
+}
+
+export function deleteProfile(token: string, password: string) {
+  return apiRequest<void>('/api/auth/me', {
+    method: 'DELETE',
+    body: JSON.stringify({ password }),
+  }, token);
 }

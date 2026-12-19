@@ -23,6 +23,7 @@ function publicUser(row: UserRow) {
   return {
     id: row.id,
     username: row.username,
+    name: row.name || row.username,
     openingElo: row.openingElo,
     tacticElo: row.tacticElo,
     points: row.points,
@@ -58,13 +59,21 @@ export function createApp(options: AppOptions) {
       response.status(401).json({ error: 'Unauthorized' });
       return;
     }
+    let userId: number;
     try {
       const payload = jwt.verify(header.slice(7), options.jwtSecret) as { userId: number };
-      request.userId = payload.userId;
-      next();
+      userId = payload.userId;
     } catch {
       response.status(401).json({ error: 'Unauthorized' });
+      return;
     }
+    const user = options.database.prepare('SELECT id FROM users WHERE id = ?').get(userId);
+    if (!user) {
+      response.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+    request.userId = userId;
+    next();
   };
 
   app.get('/api/health', (_request, response) => {
@@ -84,8 +93,8 @@ export function createApp(options: AppOptions) {
       return;
     }
     const result = options.database.prepare(
-      'INSERT INTO users (username, password_hash) VALUES (?, ?)',
-    ).run(username, bcrypt.hashSync(password, 10));
+      'INSERT INTO users (username, name, password_hash) VALUES (?, ?, ?)',
+    ).run(username, username, bcrypt.hashSync(password, 10));
     const row = options.database.prepare('SELECT * FROM users WHERE id = ?').get(result.lastInsertRowid) as UserRow;
     const token = jwt.sign({ userId: row.id }, options.jwtSecret, { expiresIn: '30d' });
     response.status(201).json({ token, user: publicUser(row) });
@@ -110,6 +119,60 @@ export function createApp(options: AppOptions) {
       return;
     }
     response.json(publicUser(row));
+  });
+
+  app.patch('/api/auth/me', authenticate, (request: AuthRequest, response) => {
+    const row = options.database.prepare('SELECT * FROM users WHERE id = ?').get(request.userId) as UserRow | undefined;
+    if (!row) {
+      response.status(404).json({ error: 'User not found' });
+      return;
+    }
+    const currentPassword = String(request.body.currentPassword ?? '');
+    if (!bcrypt.compareSync(currentPassword, row.password_hash)) {
+      response.status(403).json({ error: 'Current password is incorrect' });
+      return;
+    }
+    const username = String(request.body.username ?? row.username).trim();
+    const name = String(request.body.name ?? row.name).trim();
+    const newPassword = String(request.body.newPassword ?? '');
+    if (username.length < 3 || !name || name.length > 80) {
+      response.status(400).json({ error: 'Username must be at least 3 characters and name must be 1 to 80 characters' });
+      return;
+    }
+    if (newPassword && newPassword.length < 6) {
+      response.status(400).json({ error: 'Password must be at least 6 characters' });
+      return;
+    }
+    const existing = options.database.prepare('SELECT id FROM users WHERE username = ? AND id != ?').get(username, row.id);
+    if (existing) {
+      response.status(409).json({ error: 'Username already exists' });
+      return;
+    }
+    const passwordHash = newPassword ? bcrypt.hashSync(newPassword, 10) : row.password_hash;
+    options.database.prepare(
+      'UPDATE users SET username = ?, name = ?, password_hash = ? WHERE id = ?',
+    ).run(username, name, passwordHash, row.id);
+    const updated = options.database.prepare('SELECT * FROM users WHERE id = ?').get(row.id) as UserRow;
+    response.json(publicUser(updated));
+  });
+
+  app.delete('/api/auth/me', authenticate, (request: AuthRequest, response: Response) => {
+    const row = options.database.prepare('SELECT * FROM users WHERE id = ?').get(request.userId) as UserRow | undefined;
+    if (!row) {
+      response.status(404).json({ error: 'User not found' });
+      return;
+    }
+    const password = String(request.body.password ?? '');
+    if (!bcrypt.compareSync(password, row.password_hash)) {
+      response.status(403).json({ error: 'Password is incorrect' });
+      return;
+    }
+    const deleteAccount = options.database.transaction((userId: number) => {
+      options.database.prepare('DELETE FROM sm2_records WHERE user_id = ?').run(userId);
+      options.database.prepare('DELETE FROM users WHERE id = ?').run(userId);
+    });
+    deleteAccount(row.id);
+    response.status(204).end();
   });
 
   app.get('/api/openings', (_request, response) => response.json(openings));

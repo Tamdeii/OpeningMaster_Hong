@@ -5,6 +5,20 @@ export function loadFen(fen?: string): Chess {
   return fen ? new Chess(fen) : new Chess();
 }
 
+export function preparePuzzlePosition(fen: string, firstMoveUci: string): {
+  game: Chess;
+  orientation: Color;
+  lastMove: [Square, Square];
+} {
+  const game = loadFen(fen);
+  applyUci(game, firstMoveUci);
+  return {
+    game,
+    orientation: getTurn(game),
+    lastMove: [firstMoveUci.slice(0, 2), firstMoveUci.slice(2, 4)],
+  };
+}
+
 export function applyUci(game: Chess, uci: string): { san: string; captured: boolean } {
   const from = uci.slice(0, 2) as ChessSquare;
   const to = uci.slice(2, 4) as ChessSquare;

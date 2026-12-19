@@ -1,0 +1,19 @@
+Puzzle records are selected from the Lichess Open Database:
+https://database.lichess.org/#puzzles
+
+The Lichess database is released under CC0. Each bundled record retains its
+Lichess PuzzleId, FEN, UCI solution, rating, and themes. Opening assignments
+use the source CSV's OpeningTags field and map to one OpeningMaster variation.
+
+The classification approach was informed by:
+https://github.com/cshancock/lichess_puzzles_by_opening
+
+That repository provides an R script, not a puzzle dataset. Its GPL-3.0 code
+was not copied. The source CSV already includes OpeningTags, so this project
+uses those labels instead of fetching each source game individually.
+
+To regenerate the curated set, run:
+npm run generate:tactics -- <lichess_db_puzzle.csv.zst>
+
+The generator requires the zstd command-line utility. It is not a build or
+runtime dependency of OpeningMaster.

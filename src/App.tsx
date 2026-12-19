@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
 import type { EloState, Locale, OpeningFamily, TacticPuzzle, SM2Record } from './types/chess';
 import { openings } from './data/openings';
-import { tactics } from './data/tactics';
 import { ScoreHeader } from './components/ScoreHeader';
 import { StudyScreen } from './screens/StudyScreen';
 import { MemorizeScreen } from './screens/MemorizeScreen';
 import { AuthModal } from './components/AuthModal';
+import { ProfileModal } from './components/ProfileModal';
+import { OpeningMiniBoard } from './components/OpeningMiniBoard';
+import { OpeningPickerSheet } from './components/OpeningPickerSheet';
 import { t } from './i18n/translations';
-import { loadElo, loadLocale, loadSM2, saveElo, saveLocale, saveSound, loadSound, saveSM2 } from './storage/localStore';
+import { defaultElo, loadElo, loadLocale, loadSM2, saveElo, saveLocale, saveSound, loadSound, saveSM2 } from './storage/localStore';
 import { isDueForReview } from './engine/sm2';
+import { flattenMainline } from './engine/moveTree';
 import { isMuted, setMuted } from './engine/soundEffects';
 import { apiRequest, type LeaderboardEntry, type UserProfile } from './api/client';
 
@@ -24,10 +27,17 @@ export default function App() {
   const [token, setToken] = useState<string | null>(()=>localStorage.getItem('openingmaster.token'));
   const [user, setUser] = useState<UserProfile | null>(null);
   const [authOpen, setAuthOpen] = useState(!token && !localStorage.getItem('openingmaster.guest'));
+  const [profileOpen, setProfileOpen] = useState(false);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
-  const [apiOpenings, setApiOpenings] = useState<OpeningFamily[]>(openings);
-  const [apiTactics, setApiTactics] = useState<TacticPuzzle[]>(tactics);
+  const [tacticList, setTacticList] = useState<TacticPuzzle[]>([]);
   const [syncMessage, setSyncMessage] = useState('');
+  const [openingSearch, setOpeningSearch] = useState('');
+  const [openingFilter, setOpeningFilter] = useState<'all' | 'incomplete' | 'learned'>('all');
+  // ECO codes to exclude from the opening library
+  const excludedEcoCodes = new Set(['a42', 'b06']); // Add more codes as needed
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [pickerOpeningId, setPickerOpeningId] = useState<string | null>(null);
+  const [pickerVariationId, setPickerVariationId] = useState<string | null>(null);
 
   useEffect(()=>setMuted(!sound),[sound]);
   useEffect(()=>{saveElo(elo)},[elo]);
@@ -36,33 +46,81 @@ export default function App() {
     Promise.all([
       apiRequest<UserProfile>('/api/auth/me', {}, token),
       apiRequest<{ elo: EloState; sm2: Record<string, SM2Record> }>('/api/progress', {}, token),
-      apiRequest<OpeningFamily[]>('/api/openings'),
-      apiRequest<TacticPuzzle[]>('/api/tactics'),
-    ]).then(([profile, progress, serverOpenings, serverTactics])=>{
+    ]).then(([profile, progress])=>{
       setUser(profile);
       setElo(progress.elo);
       saveSM2(progress.sm2);
-      setApiOpenings(serverOpenings);
-      setApiTactics(serverTactics);
       setSyncMessage('');
     }).catch(()=>{
       setSyncMessage(locale==='vi'?'Không thể đồng bộ dữ liệu trên máy chủ.':'Cloud sync is unavailable.');
     });
   },[token,locale]);
   useEffect(()=>{
+    if(screen!=='memorize'||tacticList.length>0)return;
+    let active=true;
+    import('./data/tactics').then(({tactics:localTactics})=>{
+      if(active)setTacticList(localTactics);
+    }).catch((error:unknown)=>{
+      if(!active)return;
+      const detail=error instanceof Error?error.message:String(error);
+      setSyncMessage(locale==='vi'?`Không thể tải dữ liệu puzzle: ${detail}`:`Could not load puzzle data: ${detail}`);
+    });
+    return ()=>{active=false};
+  },[screen,locale,tacticList.length]);
+  useEffect(()=>{
     if (screen !== 'leaderboard') return;
     apiRequest<LeaderboardEntry[]>('/api/leaderboard').then(setLeaderboard).catch(()=>setLeaderboard([]));
   },[screen,elo]);
 
-  const openingList=apiOpenings.length?apiOpenings:openings;
-  const tacticList=apiTactics.length?apiTactics:tactics;
+  const openingList=openings;
+  const sm2Records=loadSM2();
+  const getLearnedVariationIds=(item:OpeningFamily)=>item.variations
+    .filter((option)=>(sm2Records[`${option.id}:${option.eloRating}`]?.repetitions ?? 0)>0)
+    .map((option)=>option.id);
+  const searchTerm=openingSearch.trim().toLowerCase();
+  const filteredOpeningList=openingList.filter((item)=>{
+    // Exclude items with specific ECO codes
+    if (excludedEcoCodes.has(item.eco.toLowerCase())) return false;
+    const searchableText=[item.name,item.eco,...item.variations.map((option)=>option.name)].join(' ').toLowerCase();
+    if (!searchableText.includes(searchTerm)) return false;
+    const learnedCount=getLearnedVariationIds(item).length;
+    if (openingFilter==='incomplete') return learnedCount<item.variations.length;
+    if (openingFilter==='learned') return learnedCount===item.variations.length;
+    return true;
+  });
   const opening=openingList.find((item)=>item.id===openingId) || openingList[0];
   const variation=opening.variations.find((item)=>item.id===variationId) || opening.variations[0];
-  const dueCount=Object.values(loadSM2()).filter((record)=>isDueForReview(record)).length;
-  const selectOpening=(id:string)=>{
-    const selected=openings.find((item)=>item.id===id)!;
-    setOpeningId(id);
-    setVariationId(selected.variations[0].id);
+  const pickerOpening=openingList.find((item)=>item.id===pickerOpeningId);
+  const dueCount=Object.values(sm2Records).filter((record)=>isDueForReview(record)).length;
+  const openOpeningPicker=(selected:OpeningFamily)=>{
+    setPickerOpeningId(selected.id);
+    setPickerVariationId(
+      selected.id===openingId && selected.variations.some((item)=>item.id===variationId)
+        ? variationId
+        : selected.variations[0].id,
+    );
+  };
+  const startNextVariation=(selected:OpeningFamily)=>{
+    const learnedIds=getLearnedVariationIds(selected);
+    const next=selected.variations.find((item)=>!learnedIds.includes(item.id))
+      ?? selected.variations.find((item)=>{
+        const record=sm2Records[`${item.id}:${item.eloRating}`];
+        return record ? isDueForReview(record) : false;
+      })
+      ?? selected.variations[0];
+    setOpeningId(selected.id);
+    setVariationId(next.id);
+    setScreen('memorize');
+  };
+  const startPickedVariation=(nextScreen:'study'|'memorize')=>{
+    if (!pickerOpening) return;
+    const selected=pickerOpening.variations.find((item)=>item.id===pickerVariationId);
+    if (!selected) throw new Error(`Selected variation "${pickerVariationId}" is not part of "${pickerOpening.id}".`);
+    setOpeningId(pickerOpening.id);
+    setVariationId(selected.id);
+    setPickerOpeningId(null);
+    setPickerVariationId(null);
+    setScreen(nextScreen);
   };
   const changeLocale=(next:Locale)=>{setLocale(next);saveLocale(next)};
   const toggleSound=()=>{setSound((value)=>{saveSound(!value);return !value})};
@@ -75,32 +133,111 @@ export default function App() {
     setSyncMessage('');
   };
   const continueGuest=()=>{localStorage.setItem('openingmaster.guest','true');setAuthOpen(false)};
+  const deleteCurrentProfile=()=>{
+    localStorage.removeItem('openingmaster.token');
+    localStorage.removeItem('openingmaster.guest');
+    setProfileOpen(false);
+    setUser(null);
+    setToken(null);
+    setElo(defaultElo);
+    saveElo(defaultElo);
+    saveSM2({});
+    setSyncMessage('');
+    setAuthOpen(true);
+  };
 
   return (
     <div className="app-shell">
       <ScoreHeader state={elo} dueCount={dueCount} sound={sound&&!isMuted()} locale={locale} onSound={toggleSound} onLocale={changeLocale}/>
-      <button className="account-button" onClick={()=>setAuthOpen(true)}>{user?.username ?? (locale==='vi'?'Khách':'Guest')}</button>
+      <button className="account-button" onClick={()=>user?setProfileOpen(true):setAuthOpen(true)}>{user?.name || user?.username || (locale==='vi'?'Khách':'Guest')}</button>
       {syncMessage && <div className="sync-notice">{syncMessage}</div>}
       <main className="content">
         {screen==='library' && (
           <section>
             <h1>{t(locale,'opening_library')}</h1>
-            <div className="opening-grid">
-              {openingList.map((item)=>(
-                <article key={item.id} className={`card opening-card${item.id===openingId?' active':''}`} onClick={()=>selectOpening(item.id)}>
-                  <span className="eco">{item.eco}</span>
-                  <h3>{item.name}</h3>
-                  <p>{t(locale,item.descriptionKey)}</p>
-                  {item.id===openingId && item.variations.map((option)=>(
-                    <button key={option.id} className={`secondary-cta${option.id===variationId?' active':''}`} style={{marginTop:8}} onClick={(event)=>{event.stopPropagation();setVariationId(option.id)}}>{option.name} · {option.eloRating}</button>
-                  ))}
-                </article>
-              ))}
+            <div className="opening-library-toolbar">
+              <label className="opening-search-wrap">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+                <input
+                  className="opening-search"
+                  type="search"
+                  value={openingSearch}
+                  onChange={(event)=>setOpeningSearch(event.target.value)}
+                  placeholder={t(locale,'search_openings')}
+                  aria-label={t(locale,'search_openings')}
+                />
+              </label>
+              <div className="opening-filter-wrap">
+                <button
+                  className={`opening-filter-button${filterOpen?' active':''}`}
+                  type="button"
+                  aria-label={t(locale,'filter_openings')}
+                  aria-expanded={filterOpen}
+                  onClick={()=>setFilterOpen((value)=>!value)}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 7h10M18 7h2M4 17h2m4 0h10"/>
+                    <circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>
+                  </svg>
+                </button>
+                {filterOpen && (
+                  <div className="opening-filter-menu" role="group" aria-label={t(locale,'filter_openings')}>
+                    {(['all','incomplete','learned'] as const).map((filter)=>(
+                      <button
+                        key={filter}
+                        type="button"
+                        className={openingFilter===filter?'active':''}
+                        onClick={()=>{setOpeningFilter(filter);setFilterOpen(false)}}
+                      >
+                        {t(locale,`opening_filter_${filter}`)}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="opening-library-grid">
+              {filteredOpeningList.map((item)=>{
+                const learnedIds=getLearnedVariationIds(item);
+                const previewVariation=item.id===openingId
+                  ? item.variations.find((option)=>option.id===variationId) ?? item.variations[0]
+                  : item.variations[0];
+                const previewMoves=flattenMainline(previewVariation.root)
+                  .slice(0,4)
+                  .map((move,index)=>`${index%2===0?`${Math.floor(index/2)+1}. `:''}${move.san}`)
+                  .join(' ');
+                const progress=learnedIds.length/item.variations.length*100;
+                return (
+                  <article className="opening-library-card" key={item.id}>
+                    <button className="opening-card-main" type="button" onClick={()=>openOpeningPicker(item)}>
+                      <OpeningMiniBoard variation={previewVariation} openingName={item.name} locale={locale} orientation={item.color ?? 'w'}/>
+                      <span className="opening-card-copy">
+                        <span className="opening-card-heading">
+                          <strong>{item.name}{item.color === 'w' ? ' - WHITE' : ' - BLACK'}</strong>
+                          <span className="eco">{item.eco}</span>
+                        </span>
+                        <span className="opening-card-moves">{previewMoves}</span>
+                        <span className="opening-card-variation-count">{t(locale,'opening_variation_count',{count:item.variations.length})}</span>
+                      </span>
+                    </button>
+                    <div className="opening-card-progress">
+                      <div className="opening-progress-track" aria-hidden="true">
+                        <span style={{width:`${progress}%`}}/>
+                      </div>
+                      <div className="opening-card-footer">
+                        <span>{t(locale,'opening_lines_learned',{learned:learnedIds.length,total:item.variations.length})}</span>
+                        <button type="button" onClick={()=>startNextVariation(item)}>{t(locale,'continue_opening')} <span aria-hidden="true">›</span></button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+              {filteredOpeningList.length===0 && <p className="opening-search-empty">{t(locale,'no_openings_found')}</p>}
             </div>
           </section>
         )}
-        {screen==='study' && <StudyScreen variation={variation} locale={locale}/>}
-        {screen==='memorize' && <MemorizeScreen variation={variation} puzzles={tacticList.filter((item)=>item.openingId===openingId && item.variationId===variationId)} locale={locale} elo={elo} onElo={setElo} token={token} onSyncError={()=>setSyncMessage(locale==='vi'?'Tiến độ chưa đồng bộ lên máy chủ.':'Progress could not sync to the server.')}/>}
+        {screen==='study' && <StudyScreen variation={variation} orientation={opening.color ?? 'w'} locale={locale}/>}
+        {screen==='memorize' && <MemorizeScreen variation={variation} openingColor={opening.color ?? 'w'} puzzles={tacticList.filter((item)=>item.openingId===openingId && item.variationId===variationId)} locale={locale} elo={elo} onElo={setElo} token={token} onSyncError={()=>setSyncMessage(locale==='vi'?'Tiến độ chưa đồng bộ lên máy chủ.':'Progress could not sync to the server.')}/>}
         {screen==='leaderboard' && (
           <section className="card leaderboard">
             <h1>{locale==='vi'?'Bảng xếp hạng':'Leaderboard'}</h1>
@@ -120,7 +257,19 @@ export default function App() {
         <button className={screen==='memorize'?'active':''} onClick={()=>setScreen('memorize')}>{t(locale,'memorize')}</button>
         <button className={screen==='leaderboard'?'active':''} onClick={()=>setScreen('leaderboard')}>{locale==='vi'?'Xếp hạng':'Ranks'}</button>
       </nav>
+      {pickerOpening && (
+        <OpeningPickerSheet
+          opening={pickerOpening}
+          selectedVariationId={pickerVariationId ?? pickerOpening.variations[0].id}
+          learnedVariationIds={getLearnedVariationIds(pickerOpening)}
+          locale={locale}
+          onSelectVariation={setPickerVariationId}
+          onClose={()=>{setPickerOpeningId(null);setPickerVariationId(null)}}
+          onAction={startPickedVariation}
+        />
+      )}
       <AuthModal open={authOpen} locale={locale} onClose={()=>setAuthOpen(false)} onAuthenticated={authenticate} onGuest={continueGuest}/>
+      {user && token && <ProfileModal open={profileOpen} locale={locale} token={token} user={user} onClose={()=>setProfileOpen(false)} onUpdated={setUser} onDeleted={deleteCurrentProfile}/>}
     </div>
   );
 }

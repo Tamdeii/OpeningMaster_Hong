@@ -30,7 +30,7 @@ export interface OpeningFamily {
   id: string;
   name: string;
   eco: string;
-  color: Color;
+  color?: Color;
   descriptionKey: string;
   variations: OpeningVariation[];
 }
@@ -41,7 +41,7 @@ export interface TacticPuzzle {
   variationId: string;
   fen: string;
   opponentBlunderUci: string;
-  solutionUci: string;
+  solutionUci: string[];
   rating: number;
   themes: string[];
   explanationKey: string;

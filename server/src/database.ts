@@ -5,6 +5,7 @@ import path from 'node:path';
 export interface UserRow {
   id: number;
   username: string;
+  name: string;
   password_hash: string;
   openingElo: number;
   tacticElo: number;
@@ -30,6 +31,7 @@ export function openDatabase(databasePath: string): Database.Database {
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       username TEXT UNIQUE NOT NULL,
+      name TEXT NOT NULL DEFAULT '',
       password_hash TEXT NOT NULL,
       openingElo INTEGER NOT NULL DEFAULT 800,
       tacticElo INTEGER NOT NULL DEFAULT 800,
@@ -51,6 +53,10 @@ export function openDatabase(databasePath: string): Database.Database {
   const usernameColumn = database.prepare("PRAGMA table_info(users)").all() as Array<{ name: string }>;
   if (!usernameColumn.some((column) => column.name === 'username')) {
     throw new Error('Invalid users table schema');
+  }
+  if (!usernameColumn.some((column) => column.name === 'name')) {
+    database.exec("ALTER TABLE users ADD COLUMN name TEXT NOT NULL DEFAULT ''");
+    database.exec('UPDATE users SET name = username WHERE name = \'\'');
   }
   return database;
 }
