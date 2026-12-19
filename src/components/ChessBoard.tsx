@@ -3,7 +3,7 @@ import type { Chess } from 'chess.js';
 import type { Color, MoveBadgeType, MoveInput, Square } from '../types/chess';
 import { ArrowOverlay, type ArrowInput } from './ArrowOverlay';
 import { ChessPieces } from './ChessPieces';
-import { getBoardMatrix } from '../engine/boardEngine';
+import { getBoardMatrix, orientBoardMatrix } from '../engine/boardEngine';
 
 interface Props {
   game: Chess;
@@ -23,7 +23,7 @@ const files = ['a','b','c','d','e','f','g','h'];
 export function ChessBoard({ game, orientation='w', interactive=true, selected, legalMoves=[], arrows=[], badge, lastMove, shake=false, onSquareClick, onMove }: Props) {
   const matrix = useMemo(() => getBoardMatrix(game), [game]);
   const [dragSquare, setDragSquare] = useState<Square | null>(null);
-  const orderedRows = orientation === 'w' ? matrix : [...matrix].reverse();
+  const orderedRows = useMemo(() => orientBoardMatrix(matrix, orientation), [matrix, orientation]);
   const piecePosition = (square: Square) => {
     const file = files.indexOf(square[0]);
     const rank = Number(square[1]) - 1;
@@ -31,12 +31,7 @@ export function ChessBoard({ game, orientation='w', interactive=true, selected, 
     const displayRank = orientation === 'w' ? 7 - rank : rank;
     return { left: `${displayFile * 12.5}%`, top: `${displayRank * 12.5}%` };
   };
-  const renderPieces = orderedRows.flatMap((row, rowIndex) => row.map((piece, colIndex) => {
-    if (!piece) return null;
-    const rank = orientation === 'w' ? 8 - rowIndex : rowIndex + 1;
-    const fileIndex = orientation === 'w' ? colIndex : 7 - colIndex;
-    return { ...piece, square: `${files[fileIndex]}${rank}` };
-  })).filter(Boolean);
+  const renderPieces = orderedRows.flatMap((row) => row.filter((piece) => piece !== null));
 
   const handleDrop = (to: Square) => {
     if (!interactive) {
@@ -64,7 +59,7 @@ export function ChessBoard({ game, orientation='w', interactive=true, selected, 
           const fileIndex = orientation === 'w' ? colIndex : 7-colIndex;
           const square = `${files[fileIndex]}${rank}`;
           const dark = (rowIndex + colIndex) % 2 === 1;
-          const isLight = orientation === 'w' ? !dark : !dark;
+          const isLight = !dark;
           const isLast = lastMove?.includes(square);
           const isLegal = legalMoves.some((move)=>move.to===square);
           const capture = isLegal && piece;

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { OpeningVariation, Locale, TacticPuzzle, EloState, MoveBadgeType, MoveInput, Square, Color } from '../types/chess';
 import { ChessBoard } from '../components/ChessBoard';
-import { applyUci, getLegalMovesFrom, loadFen, preparePuzzlePosition } from '../engine/boardEngine';
+import { applyUci, getLegalMovesFrom, loadFen, prepareOpeningDrillPosition, preparePuzzlePosition } from '../engine/boardEngine';
 import { flattenMainline } from '../engine/moveTree';
 import { t } from '../i18n/translations';
 import { createInitialSM2, reviewSM2 } from '../engine/sm2';
@@ -28,6 +28,7 @@ export function MemorizeScreen({ variation, openingColor, puzzles, locale, elo, 
   const [game,setGame]=useState(()=>loadFen());
   const [puzzleOrientation,setPuzzleOrientation]=useState<Color>('w');
   const [puzzleLastMove,setPuzzleLastMove]=useState<[Square,Square]|null>(null);
+  const [drillLastMove,setDrillLastMove]=useState<[Square,Square]|null>(null);
   const [drillIndex,setDrillIndex]=useState(0);
   const [mistakes,setMistakes]=useState(0);
   const [hints,setHints]=useState(0);
@@ -43,7 +44,7 @@ export function MemorizeScreen({ variation, openingColor, puzzles, locale, elo, 
   const puzzle=puzzles[puzzleIndex];
 
   useEffect(()=>{ setPuzzleIndex(0); },[variation.id]);
-  useEffect(()=>{ if(tab==='drill') resetDrill(); else resetPuzzle(); },[tab,variation,puzzle,puzzleIndex]);
+  useEffect(()=>{ if(tab==='drill') resetDrill(); else resetPuzzle(); },[tab,variation,puzzle,puzzleIndex,openingColor]);
   useEffect(()=>()=>{if(opponentTimer.current!==null)window.clearTimeout(opponentTimer.current)},[]);
 
   const clearOpponentTimer=()=>{
@@ -51,7 +52,9 @@ export function MemorizeScreen({ variation, openingColor, puzzles, locale, elo, 
     setOpponentPending(false);
   };
   const resetDrill=()=>{
-    clearOpponentTimer();setCompleted(false);setGame(loadFen());setDrillIndex(0);setSelected(null);setMistakes(0);setHints(0);setBadge(null);setFeedback(t(locale,'coach_ready'));
+    clearOpponentTimer();setCompleted(false);setSelected(null);setMistakes(0);setHints(0);setBadge(null);setFeedback(t(locale,'coach_ready'));
+    const start=prepareOpeningDrillPosition(mainline.map((move)=>move.uci),openingColor);
+    setGame(start.game);setDrillIndex(start.moveIndex);setDrillLastMove(start.lastMove);
   };
   const resetPuzzle=()=>{
     clearOpponentTimer();setCompleted(false);setPuzzleMoveIndex(0);setSelected(null);setMistakes(0);setHints(0);setBadge(null);setPuzzleLastMove(null);setFeedback(t(locale,'coach_ready'));
@@ -60,7 +63,8 @@ export function MemorizeScreen({ variation, openingColor, puzzles, locale, elo, 
       setGame(start.game);setPuzzleOrientation(start.orientation);setPuzzleLastMove(start.lastMove);
     }
   };
-  const boardInteractive=!completed&&!opponentPending&&(tab==='drill'||Boolean(puzzle));
+  const playerColor=tab==='drill'?openingColor:puzzleOrientation;
+  const boardInteractive=!completed&&!opponentPending&&game.turn()===playerColor&&(tab==='drill'?mainline.length>0:Boolean(puzzle));
   const legalMoves:MoveInput[]=boardInteractive&&selected?getLegalMovesFrom(game,selected):[];
 
   const handleMove=(from:Square,to:Square)=>{
@@ -79,14 +83,14 @@ export function MemorizeScreen({ variation, openingColor, puzzles, locale, elo, 
   };
 
   const handleDrillMove=(from:Square,to:Square)=>{
-    if(!boardInteractive)return;
+    if(!boardInteractive||game.turn()!==openingColor)return;
     const expected=mainline[drillIndex];
     if(!expected || `${from}${to}`!==expected.uci.slice(0,4)){
       setMistakes(v=>v+1);setBadge({square:to,type:'mistake'});setShake(true);window.setTimeout(()=>setShake(false),220);
       setFeedback(t(locale,'mistake'));playError();void vibrate('error');return;
     }
     const result=applyUci(game,expected.uci);const next=loadFen(game.fen());
-    setGame(next);setSelected(null);setBadge({square:to,type:'best'});result.captured?playCapture():playMove();void vibrate('move');
+    setGame(next);setSelected(null);setDrillLastMove([from,to]);setBadge({square:to,type:'best'});result.captured?playCapture():playMove();void vibrate('move');
     const nextIndex=drillIndex+1;
     if(nextIndex>=mainline.length){finishDrill();return}
     setDrillIndex(nextIndex);
@@ -98,6 +102,7 @@ export function MemorizeScreen({ variation, openingColor, puzzles, locale, elo, 
         if(completed)return;
         applyUci(next,opponent.uci);
         setGame(loadFen(next.fen()));
+        setDrillLastMove([opponent.uci.slice(0,2),opponent.uci.slice(2,4)]);
         setDrillIndex(nextIndex+1);
         setBadge({square:opponent.uci.slice(2,4),type:'book'});
         setOpponentPending(false);
@@ -185,7 +190,7 @@ export function MemorizeScreen({ variation, openingColor, puzzles, locale, elo, 
       <div className="memorize-layout">
         <div>
           <div className="coach-banner"><span className={`badge ${badge?.type || 'best'}`}>{badge?.type==='mistake'?'×':badge?.type==='book'?'♟':'✓'}</span><strong>{feedback}</strong><span className="delta">{mistakes} {t(locale,'mistake')}</span></div>
-          <ChessBoard game={game} orientation={tab==='tactics'?puzzleOrientation:openingColor} lastMove={tab==='tactics'?puzzleLastMove:null} interactive={boardInteractive} selected={selected} legalMoves={legalMoves} badge={badge} shake={shake} onSquareClick={handleSquareClick} onMove={handleMove}/>
+          <ChessBoard game={game} orientation={tab==='tactics'?puzzleOrientation:openingColor} lastMove={tab==='tactics'?puzzleLastMove:drillLastMove} interactive={boardInteractive} selected={selected} legalMoves={legalMoves} badge={badge} shake={shake} onSquareClick={handleSquareClick} onMove={handleMove}/>
         </div>
         <div className="card feedback-card">
           <h3>{tab==='drill'?t(locale,'variation_drill'):t(locale,'opening_tactics')}</h3>
