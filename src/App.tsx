@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { EloState, Locale, OpeningFamily, TacticPuzzle, SM2Record } from './types/chess';
 import { openings } from './data/openings';
+import { matchesOpeningSearch } from './engine/openingSearch';
 import { ScoreHeader } from './components/ScoreHeader';
 import { StudyScreen } from './screens/StudyScreen';
 import { MemorizeScreen } from './screens/MemorizeScreen';
@@ -32,6 +33,7 @@ export default function App() {
   const [tacticList, setTacticList] = useState<TacticPuzzle[]>([]);
   const [syncMessage, setSyncMessage] = useState('');
   const [openingSearch, setOpeningSearch] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [openingFilter, setOpeningFilter] = useState<'all' | 'incomplete' | 'learned'>('all');
   // ECO codes to exclude from the opening library
   const excludedEcoCodes = new Set(['a42', 'b06']); // Add more codes as needed
@@ -81,12 +83,10 @@ export default function App() {
   const getLearnedVariationIds=(item:OpeningFamily)=>item.variations
     .filter((option)=>(sm2Records[`${option.id}:${option.eloRating}`]?.repetitions ?? 0)>0 || studyProgress[option.id]?.completed===true)
     .map((option)=>option.id);
-  const searchTerm=openingSearch.trim().toLowerCase();
   const filteredOpeningList=openingList.filter((item)=>{
     // Exclude items with specific ECO codes
     if (excludedEcoCodes.has(item.eco.toLowerCase())) return false;
-    const searchableText=[item.name,item.eco,...item.variations.map((option)=>option.name)].join(' ').toLowerCase();
-    if (!searchableText.includes(searchTerm)) return false;
+    if (!matchesOpeningSearch(item,openingSearch)) return false;
     const learnedCount=getLearnedVariationIds(item).length;
     if (openingFilter==='incomplete') return learnedCount<item.variations.length;
     if (openingFilter==='learned') return learnedCount===item.variations.length;
@@ -162,23 +162,40 @@ export default function App() {
           <section>
             <h1>{t(locale,'opening_library')}</h1>
             <div className="opening-library-toolbar">
-              <label className="opening-search-wrap">
+              <div className="opening-search-wrap" role="search" aria-label={t(locale,'search_openings')}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
                 <input
+                  ref={searchInputRef}
+                  id="opening-search"
                   className="opening-search"
                   type="search"
                   value={openingSearch}
                   onChange={(event)=>setOpeningSearch(event.target.value)}
+                  onKeyDown={(event)=>{if(event.key==='Escape')setOpeningSearch('')}}
                   placeholder={t(locale,'search_openings')}
                   aria-label={t(locale,'search_openings')}
+                  aria-controls="opening-results"
+                  aria-describedby="opening-search-status"
                 />
-              </label>
+                {openingSearch && (
+                  <button
+                    className="opening-search-clear"
+                    type="button"
+                    aria-label={t(locale,'clear_search')}
+                    title={t(locale,'clear_search')}
+                    onClick={()=>{setOpeningSearch('');searchInputRef.current?.focus()}}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
+                  </button>
+                )}
+              </div>
               <div className="opening-filter-wrap">
                 <button
-                  className={`opening-filter-button${filterOpen?' active':''}`}
+                  className={`opening-filter-button${filterOpen||openingFilter!=='all'?' active':''}`}
                   type="button"
                   aria-label={t(locale,'filter_openings')}
                   aria-expanded={filterOpen}
+                  aria-pressed={openingFilter!=='all'}
                   onClick={()=>setFilterOpen((value)=>!value)}
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -202,7 +219,10 @@ export default function App() {
                 )}
               </div>
             </div>
-            <div className="opening-library-grid">
+            <p id="opening-search-status" className="opening-search-status" role="status" aria-live="polite">
+              {t(locale,filteredOpeningList.length===1?'opening_count_single':'opening_count',{count:filteredOpeningList.length})}
+            </p>
+            <div id="opening-results" className="opening-library-grid">
               {filteredOpeningList.map((item)=>{
                 const learnedIds=getLearnedVariationIds(item);
                 const previewVariation=item.id===openingId
