@@ -23,6 +23,7 @@ export interface OpeningVariation {
   id: string;
   name: string;
   eloRating: number;
+  color?: Color;
   root: MoveTreeNode;
 }
 

@@ -78,6 +78,11 @@ describe('API', () => {
       .set('Authorization', `Bearer ${profileToken}`)
       .send({ key: 'delete-test', mistakes: 0, hints: 0, itemElo: 1500 });
     expect(progress.status).toBe(200);
+    const tacticProgress = await request(app).post('/api/progress/tactic')
+      .set('Authorization', `Bearer ${profileToken}`)
+      .send({ puzzleId: 'delete-test', mistakes: 0, hints: 0, itemElo: 1500 });
+    expect(tacticProgress.status).toBe(200);
+    expect(database.prepare('SELECT openingElo, tacticElo, points FROM users WHERE id = ?').get(profileId)).toBeDefined();
 
     const rejected = await request(app).delete('/api/auth/me')
       .set('Authorization', `Bearer ${profileToken}`)
@@ -94,6 +99,7 @@ describe('API', () => {
     expect(me.status).toBe(401);
     expect(database.prepare('SELECT id FROM users WHERE id = ?').get(profileId)).toBeUndefined();
     expect(database.prepare('SELECT key FROM sm2_records WHERE user_id = ?').all(profileId)).toEqual([]);
+    expect(database.prepare('SELECT openingElo, tacticElo, points FROM users WHERE id = ?').get(profileId)).toBeUndefined();
   });
 
   it('updates protected memory and tactic progress', async () => {

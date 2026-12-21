@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js';
 import type { OpeningFamily, MoveTreeNode } from '../types/chess.js';
 import ecoRootOpenings from './eco-extended-openings.json' with { type: 'json' };
+import { openingTrapGroups } from './opening-traps.js';
 
 function line(moves: Array<[string, string, string?]>): MoveTreeNode {
   let root: MoveTreeNode | undefined;
@@ -18,20 +19,53 @@ const curatedOpenings: OpeningFamily[] = [
     eco: 'D06',
     color: 'w',
     descriptionKey: 'opening_queens_gambit',
-    variations: [{
-      id: 'qg-exchange',
-      name: 'Exchange Variation',
-      eloRating: 1500,
-      root: line([
-        ['d2d4', 'd4', 'note_qg_center'],
-        ['d7d5', 'd5'],
-        ['c2c4', 'c4'],
-        ['e7e6', 'e6'],
-        ['b1c3', 'Nc3'],
-        ['g8f6', 'Nf6'],
-        ['c1g5', 'Bg5', 'note_qg_develop'],
-      ]),
-    }],
+    variations: [
+      {
+        id: 'qga-central',
+        name: 'Accepted: Central Variation',
+        eloRating: 1500,
+        root: line([
+          ['d2d4', 'd4', 'note_qg_center'],
+          ['d7d5', 'd5'],
+          ['c2c4', 'c4'],
+          ['d5c4', 'dxc4'],
+          ['e2e4', 'e4'],
+          ['e7e5', 'e5'],
+          ['g1f3', 'Nf3'],
+          ['e5d4', 'exd4'],
+          ['f1c4', 'Bxc4'],
+          ['b8c6', 'Nc6'],
+          ['e1g1', 'O-O'],
+          ['c8e6', 'Be6'],
+          ['c4b5', 'Bb5'],
+          ['f8c5', 'Bc5'],
+          ['b2b4', 'b4'],
+          ['c5b6', 'Bb6'],
+          ['a2a4', 'a4'],
+          ['a7a6', 'a6'],
+          ['b5c6', 'Bxc6+'],
+          ['b7c6', 'bxc6'],
+          ['a4a5', 'a5'],
+          ['b6a7', 'Ba7'],
+          ['c1b2', 'Bb2'],
+          ['g8f6', 'Nf6'],
+        ]),
+      },
+      {
+        id: 'qg-exchange',
+        name: 'Exchange Variation',
+        eloRating: 1500,
+        root: line([
+          ['d2d4', 'd4', 'note_qg_center'],
+          ['d7d5', 'd5'],
+          ['c2c4', 'c4'],
+          ['e7e6', 'e6'],
+          ['b1c3', 'Nc3'],
+          ['g8f6', 'Nf6'],
+          ['c1g5', 'Bg5', 'note_qg_develop'],
+        ]),
+      },
+    ],
   },
   {
     id: 'french-defense',
@@ -258,7 +292,17 @@ function buildOpenings(): OpeningFamily[] {
       };
     });
 
-  return [...mergedCurated, ...additionalFamilies];
+  const regularFamilies = [...mergedCurated, ...additionalFamilies];
+  const existingFamilyIds = new Set(regularFamilies.map((family) => family.id));
+  const trapGroups = new Map(openingTrapGroups.map((family) => [family.id, family]));
+  const familiesWithTraps = regularFamilies.map((family) => {
+    const trapGroup = trapGroups.get(family.id);
+    if (!trapGroup) return family;
+    return { ...family, variations: [...family.variations, ...trapGroup.variations] };
+  });
+  const newParentFamilies = openingTrapGroups.filter((family) => !existingFamilyIds.has(family.id));
+
+  return [...familiesWithTraps, ...newParentFamilies];
 }
 
 export const openings = buildOpenings();

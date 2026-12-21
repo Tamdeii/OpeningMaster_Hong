@@ -21,6 +21,8 @@ export function OpeningPickerSheet({
   onAction,
 }: Props) {
   const learnedCount = learnedVariationIds.length;
+  const selectedVariation = opening.variations.find((variation) => variation.id === selectedVariationId);
+  const trainingColor = selectedVariation?.color ?? opening.color ?? 'w';
   const progress = opening.variations.length
     ? learnedCount / opening.variations.length * 100
     : 0;
@@ -51,7 +53,7 @@ export function OpeningPickerSheet({
             <span>{learnedCount}</span>
           </span>
           <div className="opening-sheet-title">
-            <h2 id="opening-picker-title">{opening.name}{opening.color === 'w' ? ' - WHITE' : ' - BLACK'}</h2>
+            <h2 id="opening-picker-title">{opening.name}{trainingColor === 'w' ? ' - WHITE' : ' - BLACK'}</h2>
             <p>{t(locale, 'opening_lines_learned', { learned: learnedCount, total: opening.variations.length })}</p>
           </div>
           <span className="eco opening-sheet-eco">{opening.eco}</span>

@@ -20,9 +20,10 @@ interface Props {
   onElo: (next:EloState)=>void;
   token?: string | null;
   onSyncError?: () => void;
+  onChooseVariation: () => void;
 }
 
-export function MemorizeScreen({ variation, openingColor, puzzles, locale, elo, onElo, token, onSyncError }: Props) {
+export function MemorizeScreen({ variation, openingColor, puzzles, locale, elo, onElo, token, onSyncError, onChooseVariation }: Props) {
   const [tab,setTab]=useState<'drill'|'tactics'>('drill');
   const [selected,setSelected]=useState<Square|null>(null);
   const [game,setGame]=useState(()=>loadFen());
@@ -183,6 +184,9 @@ export function MemorizeScreen({ variation, openingColor, puzzles, locale, elo, 
 
   return (
     <div>
+      <div className="screen-toolbar">
+        <button className="secondary-cta" type="button" onClick={onChooseVariation}>{t(locale,'back_to_variations')}</button>
+      </div>
       <div className="tabs">
         <button className={`secondary-cta tab${tab==='drill'?' active':''}`} onClick={()=>setTab('drill')}>{t(locale,'variation_drill')}</button>
         <button className={`secondary-cta tab${tab==='tactics'?' active':''}`} onClick={()=>setTab('tactics')}>{t(locale,'opening_tactics')}</button>

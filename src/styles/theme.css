@@ -57,6 +57,7 @@ button{font:inherit}
 .study-grid{display:grid;grid-template-columns:minmax(300px,520px) minmax(260px,340px);gap:24px;justify-content:center;align-items:start}
 .move-panel{max-height:520px;overflow:auto;background:#fff;border:1px solid #dedbd6;color:#242321}.move-row{display:grid;grid-template-columns:28px 1fr 1fr;gap:4px;align-items:center}
 .move-number{color:#888;font-size:12px}.move-button{border:0;border-radius:3px;background:transparent;color:#282725;padding:7px;text-align:left;cursor:pointer}.move-button:hover,.move-button.active{background:#eee9e2}
+.screen-toolbar{display:flex;justify-content:flex-start;margin-bottom:12px}
 .tabs{display:flex;gap:8px;margin-bottom:12px}.tab{flex:1}.tab.active{background:var(--primary);border-bottom-color:var(--primary-border);color:white}
 .opening-library-toolbar{display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:10px;margin-bottom:18px}
 .opening-search-wrap{height:52px;display:flex;align-items:center;gap:12px;padding:0 15px;border:1px solid #dedbd6;border-radius:15px;background:#fff;color:#77736d}

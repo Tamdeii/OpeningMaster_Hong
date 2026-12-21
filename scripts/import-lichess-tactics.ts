@@ -7,7 +7,7 @@ import type { TacticPuzzle } from '../src/types/chess.js';
 import { ecoRootOpenings } from '../src/data/eco-root-openings.js';
 import { openings } from '../src/data/openings.js';
 
-const PUZZLES_PER_VARIATION = 8;
+const PUZZLES_PER_VARIATION = 20;
 const MIN_RATING = 800;
 const MAX_RATING = 2500;
 const MIN_POPULARITY = 50;
@@ -86,6 +86,21 @@ function getTagOwners(): TagOwners {
 
   const exactTagOwners = new Map<string, Map<string, VariationOwner>>();
   const prefixTagOwners = new Map<string, Map<string, VariationOwner>>();
+  const addTagOwner = (tag: string, owner: VariationOwner): void => {
+    const key = normalizeTag(tag);
+    const choices = exactTagOwners.get(key) ?? new Map<string, VariationOwner>();
+    choices.set(`${owner.openingId}:${owner.variationId}`, owner);
+    exactTagOwners.set(key, choices);
+
+    const words = key.split(' ');
+    for (let length = 1; length < words.length; length += 1) {
+      const prefix = words.slice(0, length).join(' ');
+      const prefixChoices = prefixTagOwners.get(prefix) ?? new Map<string, VariationOwner>();
+      prefixChoices.set(`${owner.openingId}:${owner.variationId}`, owner);
+      prefixTagOwners.set(prefix, prefixChoices);
+    }
+  };
+
   for (const record of ecoRootOpenings) {
     const ecoOwner = ownersByVariation.get(`eco-${record.eco.toLowerCase()}`);
     if (!ecoOwner) continue;
@@ -104,17 +119,19 @@ function getTagOwners(): TagOwners {
     const owner = curated
       ? { openingId: family.id, variationId: curated.id }
       : ecoOwner;
-    const key = normalizeTag(record.name);
-    const choices = exactTagOwners.get(key) ?? new Map<string, VariationOwner>();
-    choices.set(`${owner.openingId}:${owner.variationId}`, owner);
-    exactTagOwners.set(key, choices);
+    addTagOwner(record.name, owner);
+  }
 
-    const words = key.split(' ');
-    for (let length = 1; length < words.length; length += 1) {
-      const prefix = words.slice(0, length).join(' ');
-      const prefixChoices = prefixTagOwners.get(prefix) ?? new Map<string, VariationOwner>();
-      prefixChoices.set(`${owner.openingId}:${owner.variationId}`, owner);
-      prefixTagOwners.set(prefix, prefixChoices);
+  addTagOwner("Queen's Gambit Accepted: Central Variation", {
+    openingId: 'queens-gambit',
+    variationId: 'qga-central',
+  });
+  for (const family of openings) {
+    for (const variation of family.variations) {
+      if (!variation.id.startsWith('trap-')) continue;
+      const owner = { openingId: family.id, variationId: variation.id };
+      addTagOwner(variation.name, owner);
+      addTagOwner(`${family.name} ${variation.name}`, owner);
     }
   }
 
@@ -143,16 +160,17 @@ function resolveOwner(tags: string[], tagOwners: TagOwners): VariationOwner | un
   return owners.size === 1 ? [...owners.values()][0] : undefined;
 }
 
-function isLegalPuzzle(fen: string, moves: string[]): boolean {
+function isLegalPuzzle(fen: string, moves: string[], solverColor?: 'w' | 'b'): boolean {
   try {
     const game = new Chess(fen);
-    for (const uci of moves) {
+    for (const [index, uci] of moves.entries()) {
       const move = game.move({
         from: uci.slice(0, 2),
         to: uci.slice(2, 4),
         promotion: uci.length === 5 ? uci[4] as 'q' | 'r' | 'b' | 'n' : undefined,
       });
       if (!move) return false;
+      if (index === 0 && solverColor && game.turn() !== solverColor) return false;
     }
     return true;
   } catch {
@@ -220,6 +238,7 @@ async function main(): Promise<void> {
     const owner = resolveOwner(row.OpeningTags.split(/\s+/).filter(Boolean), tagOwners);
     if (!owner) continue;
     const positionKey = `${row.FEN}|${moves.join(' ')}`;
+    const themes = (row.Themes ?? '').split(/\s+/).filter(Boolean);
     const puzzle: PuzzleCandidate = {
       id: row.PuzzleId,
       openingId: owner.openingId,
@@ -228,28 +247,30 @@ async function main(): Promise<void> {
       opponentBlunderUci: moves[0],
       solutionUci: moves.slice(1),
       rating,
-      themes: (row.Themes ?? '').split(/\s+/).filter(Boolean),
+      themes,
       explanationKey: 'tactic_lichess',
       popularity,
       plays,
     };
     const key = `${owner.openingId}:${owner.variationId}`;
     const variationCandidates = candidates.get(key) ?? [];
+    const puzzleLimit = PUZZLES_PER_VARIATION;
     if (variationCandidates.some((candidate) => `${candidate.fen}|${candidate.opponentBlunderUci} ${candidate.solutionUci.join(' ')}` === positionKey)) {
       continue;
     }
     if (
-      variationCandidates.length === PUZZLES_PER_VARIATION &&
+      variationCandidates.length === puzzleLimit &&
       compareCandidates(puzzle, variationCandidates[variationCandidates.length - 1]) >= 0
     ) continue;
-    if (!isLegalPuzzle(row.FEN, moves)) {
+    const solverColor = key === 'queens-gambit:qga-central' ? 'w' : undefined;
+    if (!isLegalPuzzle(row.FEN, moves, solverColor)) {
       invalidRows += 1;
       continue;
     }
 
     variationCandidates.push(puzzle);
     variationCandidates.sort(compareCandidates);
-    if (variationCandidates.length > PUZZLES_PER_VARIATION) variationCandidates.length = PUZZLES_PER_VARIATION;
+    if (variationCandidates.length > puzzleLimit) variationCandidates.length = puzzleLimit;
     candidates.set(key, variationCandidates);
   }
 
@@ -259,6 +280,7 @@ async function main(): Promise<void> {
   const selected: TacticPuzzle[] = [];
   const selectedIds = new Set<string>();
   const selectedPositions = new Set<string>();
+  for (const variationCandidates of candidates.values()) variationCandidates.sort(compareCandidates);
   for (const family of openings) {
     for (const variation of family.variations) {
       const key = `${family.id}:${variation.id}`;

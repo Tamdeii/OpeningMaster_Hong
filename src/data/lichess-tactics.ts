@@ -26854,5 +26854,397 @@ export const tactics: TacticPuzzle[] = [
       "short"
     ],
     "explanationKey": "tactic_lichess"
+  },
+  {
+    "id": "4V7IH",
+    "openingId": "queens-gambit",
+    "variationId": "qga-central",
+    "fen": "r2qkb1r/pp1nnp2/2p1p2p/4Pb2/P2PNPp1/2N1B3/1PB3PP/R2Q1RK1 b kq - 3 15",
+    "opponentBlunderUci": "h6h5",
+    "solutionUci": [
+      "e4d6"
+    ],
+    "rating": 1246,
+    "themes": [
+      "mate",
+      "mateIn1",
+      "middlegame",
+      "oneMove",
+      "smotheredMate"
+    ],
+    "explanationKey": "tactic_lichess"
+  },
+  {
+    "id": "dNPWL",
+    "openingId": "queens-gambit",
+    "variationId": "qga-central",
+    "fen": "r1bq1b1r/1pp1p1pp/pkn1B3/5QP1/3p1B2/N7/PP3P1P/2R1K1NR b K - 1 16",
+    "opponentBlunderUci": "c8e6",
+    "solutionUci": [
+      "f5c5"
+    ],
+    "rating": 1653,
+    "themes": [
+      "mate",
+      "mateIn1",
+      "oneMove",
+      "opening"
+    ],
+    "explanationKey": "tactic_lichess"
+  },
+  {
+    "id": "MKbEu",
+    "openingId": "queens-gambit",
+    "variationId": "qga-central",
+    "fen": "rn1qr1k1/p5pp/2p1bp2/1p1B4/3P4/1QN5/PP1N1PPP/4RK1R b - - 0 14",
+    "opponentBlunderUci": "e6d5",
+    "solutionUci": [
+      "e1e8",
+      "d8e8",
+      "c3d5",
+      "c6d5",
+      "b3d5"
+    ],
+    "rating": 1392,
+    "themes": [
+      "crushing",
+      "kingsideAttack",
+      "long",
+      "middlegame"
+    ],
+    "explanationKey": "tactic_lichess"
+  },
+  {
+    "id": "rISCu",
+    "openingId": "queens-gambit",
+    "variationId": "qga-central",
+    "fen": "rn2kb1r/pQpqpppp/8/4P3/2p3n1/2N1B3/PP3PPP/R3KB1R b KQkq - 0 9",
+    "opponentBlunderUci": "d7c6",
+    "solutionUci": [
+      "b7c8"
+    ],
+    "rating": 1136,
+    "themes": [
+      "mate",
+      "mateIn1",
+      "oneMove",
+      "opening"
+    ],
+    "explanationKey": "tactic_lichess"
+  },
+  {
+    "id": "zTMI4",
+    "openingId": "queens-gambit",
+    "variationId": "qga-central",
+    "fen": "rn1qkbnr/p2bp1pp/4P3/1p6/2p5/5Q2/1P3PPP/RNB1KBNR b KQkq - 0 10",
+    "opponentBlunderUci": "d7c6",
+    "solutionUci": [
+      "f3f7"
+    ],
+    "rating": 1252,
+    "themes": [
+      "mate",
+      "mateIn1",
+      "oneMove",
+      "opening"
+    ],
+    "explanationKey": "tactic_lichess"
+  },
+  {
+    "id": "KvxrK",
+    "openingId": "queens-gambit",
+    "variationId": "qga-central",
+    "fen": "r1bq1r2/ppp2pp1/2n1N1k1/4P3/3P2Q1/2b5/P2B1PPP/R3K2R b KQ - 0 14",
+    "opponentBlunderUci": "g6h7",
+    "solutionUci": [
+      "g4g7"
+    ],
+    "rating": 1162,
+    "themes": [
+      "mate",
+      "mateIn1",
+      "middlegame",
+      "oneMove"
+    ],
+    "explanationKey": "tactic_lichess"
+  },
+  {
+    "id": "BFIN3",
+    "openingId": "queens-gambit",
+    "variationId": "qga-central",
+    "fen": "r3k1r1/p1p2p2/8/1pnnpQ1b/2p4q/2P2P2/P4NPP/R1B1KB1R b KQq - 6 17",
+    "opponentBlunderUci": "f7f6",
+    "solutionUci": [
+      "g2g3",
+      "h5g6",
+      "f5g6",
+      "g8g6",
+      "g3h4"
+    ],
+    "rating": 1571,
+    "themes": [
+      "advantage",
+      "exposedKing",
+      "long",
+      "middlegame"
+    ],
+    "explanationKey": "tactic_lichess"
+  },
+  {
+    "id": "WBrDZ",
+    "openingId": "queens-gambit",
+    "variationId": "qga-central",
+    "fen": "r1br2k1/1p2qppp/p1n1p3/3nP3/3pN3/3Q1NP1/PPB2P1P/R4RK1 b - - 2 16",
+    "opponentBlunderUci": "d5b4",
+    "solutionUci": [
+      "e4f6",
+      "e7f6",
+      "d3h7"
+    ],
+    "rating": 1410,
+    "themes": [
+      "advantage",
+      "discoveredAttack",
+      "kingsideAttack",
+      "master",
+      "middlegame",
+      "sacrifice",
+      "short"
+    ],
+    "explanationKey": "tactic_lichess"
+  },
+  {
+    "id": "nwPl7",
+    "openingId": "queens-gambit",
+    "variationId": "qga-central",
+    "fen": "r7/ppqbrBk1/2nR1p2/4p2p/4P2P/1QP2N2/P4PP1/2KR4 b - - 0 18",
+    "opponentBlunderUci": "e7f7",
+    "solutionUci": [
+      "b3f7",
+      "g7f7",
+      "d6d7",
+      "c7d7",
+      "d1d7"
+    ],
+    "rating": 1517,
+    "themes": [
+      "advantage",
+      "attraction",
+      "fork",
+      "long",
+      "middlegame"
+    ],
+    "explanationKey": "tactic_lichess"
+  },
+  {
+    "id": "uvjy9",
+    "openingId": "queens-gambit",
+    "variationId": "qga-central",
+    "fen": "qnb1kbnr/4pppp/8/1N6/2p1P3/4B3/1P3PPP/3QKBNR b Kk - 0 11",
+    "opponentBlunderUci": "a8e4",
+    "solutionUci": [
+      "b5c7"
+    ],
+    "rating": 1061,
+    "themes": [
+      "mate",
+      "mateIn1",
+      "oneMove",
+      "opening"
+    ],
+    "explanationKey": "tactic_lichess"
+  },
+  {
+    "id": "yQafp",
+    "openingId": "queens-gambit",
+    "variationId": "qga-central",
+    "fen": "rnb1k1nr/p4ppp/4p3/8/2p5/4qN2/3RB1PP/1N1QK2R b Kkq - 1 14",
+    "opponentBlunderUci": "g8f6",
+    "solutionUci": [
+      "d2d8",
+      "e8e7",
+      "d1d6"
+    ],
+    "rating": 1491,
+    "themes": [
+      "opening"
+    ],
+    "explanationKey": "tactic_lichess"
+  },
+  {
+    "id": "FxvBr",
+    "openingId": "queens-gambit",
+    "variationId": "qga-central",
+    "fen": "rn1qk2r/pppb1pp1/3b1n1p/8/2B1R3/5Q1N/PP3PPP/RNB3K1 b kq - 0 11",
+    "opponentBlunderUci": "f6e4",
+    "solutionUci": [
+      "f3f7"
+    ],
+    "rating": 1160,
+    "themes": [
+      "attackingF2F7",
+      "mate",
+      "mateIn1",
+      "oneMove",
+      "opening"
+    ],
+    "explanationKey": "tactic_lichess"
+  },
+  {
+    "id": "839uQ",
+    "openingId": "queens-gambit",
+    "variationId": "qga-central",
+    "fen": "r1b2rk1/pp3pp1/2q2n1p/3Np3/1bB1P3/8/PP1N1PPP/R2Q1RK1 b - - 1 13",
+    "opponentBlunderUci": "b4d2",
+    "solutionUci": [
+      "d5e7",
+      "g8h8",
+      "e7c6"
+    ],
+    "rating": 1136,
+    "themes": [
+      "advantage",
+      "fork",
+      "opening",
+      "short"
+    ],
+    "explanationKey": "tactic_lichess"
+  },
+  {
+    "id": "EP9Fe",
+    "openingId": "queens-gambit",
+    "variationId": "qga-central",
+    "fen": "rn2k2r/pp3pp1/2P4p/4p3/2B1q1b1/2P3Q1/P3NPPP/R3K2R b KQkq - 0 13",
+    "opponentBlunderUci": "e4c4",
+    "solutionUci": [
+      "g3e5",
+      "c4e6",
+      "e5e6",
+      "g4e6",
+      "c6b7"
+    ],
+    "rating": 1633,
+    "themes": [
+      "advancedPawn",
+      "advantage",
+      "long",
+      "middlegame"
+    ],
+    "explanationKey": "tactic_lichess"
+  },
+  {
+    "id": "xy78p",
+    "openingId": "queens-gambit",
+    "variationId": "qga-central",
+    "fen": "rnbqk2r/4bppp/p4n2/1NpB2B1/4P3/5N2/PP3PPP/R2QK2R b KQkq - 0 10",
+    "opponentBlunderUci": "f6d5",
+    "solutionUci": [
+      "d1d5",
+      "d8d5",
+      "b5c7"
+    ],
+    "rating": 2071,
+    "themes": [
+      "advantage",
+      "opening",
+      "sacrifice",
+      "short"
+    ],
+    "explanationKey": "tactic_lichess"
+  },
+  {
+    "id": "s4pG7",
+    "openingId": "queens-gambit",
+    "variationId": "qga-central",
+    "fen": "r2qk1nr/p2b1ppp/2n1p3/1N2P3/2pP4/5Q2/1P1K1PPP/R4BNR b kq - 0 11",
+    "opponentBlunderUci": "g8e7",
+    "solutionUci": [
+      "b5d6",
+      "e8f8",
+      "f3f7"
+    ],
+    "rating": 993,
+    "themes": [
+      "mate",
+      "mateIn2",
+      "middlegame",
+      "short"
+    ],
+    "explanationKey": "tactic_lichess"
+  },
+  {
+    "id": "ob4yO",
+    "openingId": "queens-gambit",
+    "variationId": "qga-central",
+    "fen": "r3kb1r/pp1bpppp/2P2n2/4N3/2Q1PP2/8/PP1B1qPP/RN1K1B1n b kq - 0 16",
+    "opponentBlunderUci": "b7c6",
+    "solutionUci": [
+      "c4f7",
+      "e8d8",
+      "d2a5"
+    ],
+    "rating": 1062,
+    "themes": [
+      "attackingF2F7",
+      "crushing",
+      "middlegame",
+      "short"
+    ],
+    "explanationKey": "tactic_lichess"
+  },
+  {
+    "id": "bN0TX",
+    "openingId": "queens-gambit",
+    "variationId": "qga-central",
+    "fen": "rn1q2k1/ppp3pr/5nNp/4PQ2/1b1p4/8/PP3PPP/R1B2RK1 b - - 0 18",
+    "opponentBlunderUci": "f6d5",
+    "solutionUci": [
+      "f5e6"
+    ],
+    "rating": 1136,
+    "themes": [
+      "master",
+      "mate",
+      "mateIn1",
+      "oneMove",
+      "opening"
+    ],
+    "explanationKey": "tactic_lichess"
+  },
+  {
+    "id": "VGzwJ",
+    "openingId": "queens-gambit",
+    "variationId": "qga-central",
+    "fen": "rnk4r/p3nppp/4p3/8/2B1PB2/2P5/5PPP/R2R2K1 b - - 0 18",
+    "opponentBlunderUci": "b8c6",
+    "solutionUci": [
+      "c4a6"
+    ],
+    "rating": 909,
+    "themes": [
+      "mate",
+      "mateIn1",
+      "middlegame",
+      "oneMove"
+    ],
+    "explanationKey": "tactic_lichess"
+  },
+  {
+    "id": "zpOxD",
+    "openingId": "queens-gambit",
+    "variationId": "qga-central",
+    "fen": "2kr3r/p1pq2pp/1p2p3/3nP3/2p1Q3/B1P5/P4PPP/1R1R2K1 b - - 3 17",
+    "opponentBlunderUci": "d5c3",
+    "solutionUci": [
+      "e4a8"
+    ],
+    "rating": 1134,
+    "themes": [
+      "mate",
+      "mateIn1",
+      "middlegame",
+      "oneMove"
+    ],
+    "explanationKey": "tactic_lichess"
   }
 ];

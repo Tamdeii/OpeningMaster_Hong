@@ -32,6 +32,29 @@ describe('opening tactics', () => {
     }
   });
 
+  it('includes multiple White-to-move puzzles for the QGA Central Variation', () => {
+    const puzzles = tactics.filter((puzzle) =>
+      puzzle.openingId === 'queens-gambit' && puzzle.variationId === 'qga-central',
+    );
+
+    expect(puzzles).toHaveLength(20);
+    for (const puzzle of puzzles) {
+      const game = loadFen(puzzle.fen);
+      applyUci(game, puzzle.opponentBlunderUci);
+      expect(game.turn()).toBe('w');
+    }
+  });
+
+  it('keeps each opening variation within the 20-puzzle limit', () => {
+    const counts = new Map<string, number>();
+    for (const puzzle of tactics) {
+      const key = `${puzzle.openingId}:${puzzle.variationId}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+
+    expect(Math.max(...counts.values())).toBeLessThanOrEqual(20);
+  });
+
   it('orients each puzzle for the solver and highlights the opponent move', () => {
     for (const color of ['w', 'b'] as const) {
       const puzzle = tactics.find((candidate) => {

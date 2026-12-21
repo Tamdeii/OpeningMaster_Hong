@@ -9,10 +9,10 @@ import { ProfileModal } from './components/ProfileModal';
 import { OpeningMiniBoard } from './components/OpeningMiniBoard';
 import { OpeningPickerSheet } from './components/OpeningPickerSheet';
 import { t } from './i18n/translations';
-import { defaultElo, loadElo, loadLocale, loadSM2, saveElo, saveLocale, saveSound, loadSound, saveSM2 } from './storage/localStore';
+import { clearLearningHistory, defaultElo, loadElo, loadLocale, loadSM2, loadStudyProgress, saveElo, saveLocale, saveSound, loadSound, saveSM2 } from './storage/localStore';
 import { isDueForReview } from './engine/sm2';
 import { flattenMainline } from './engine/moveTree';
-import { isMuted, setMuted } from './engine/soundEffects';
+import { setMuted } from './engine/soundEffects';
 import { apiRequest, type LeaderboardEntry, type UserProfile } from './api/client';
 
 type Screen = 'library' | 'study' | 'memorize' | 'leaderboard';
@@ -39,7 +39,10 @@ export default function App() {
   const [pickerOpeningId, setPickerOpeningId] = useState<string | null>(null);
   const [pickerVariationId, setPickerVariationId] = useState<string | null>(null);
 
-  useEffect(()=>setMuted(!sound),[sound]);
+  useEffect(()=>{
+    setMuted(!sound);
+    saveSound(sound);
+  },[sound]);
   useEffect(()=>{saveElo(elo)},[elo]);
   useEffect(()=>{
     if (!token) return;
@@ -74,8 +77,9 @@ export default function App() {
 
   const openingList=openings;
   const sm2Records=loadSM2();
+  const studyProgress=loadStudyProgress();
   const getLearnedVariationIds=(item:OpeningFamily)=>item.variations
-    .filter((option)=>(sm2Records[`${option.id}:${option.eloRating}`]?.repetitions ?? 0)>0)
+    .filter((option)=>(sm2Records[`${option.id}:${option.eloRating}`]?.repetitions ?? 0)>0 || studyProgress[option.id]?.completed===true)
     .map((option)=>option.id);
   const searchTerm=openingSearch.trim().toLowerCase();
   const filteredOpeningList=openingList.filter((item)=>{
@@ -123,7 +127,7 @@ export default function App() {
     setScreen(nextScreen);
   };
   const changeLocale=(next:Locale)=>{setLocale(next);saveLocale(next)};
-  const toggleSound=()=>{setSound((value)=>{saveSound(!value);return !value})};
+  const toggleSound=()=>setSound((value)=>!value);
   const authenticate=(nextToken:string,nextUser:UserProfile)=>{
     localStorage.setItem('openingmaster.token',nextToken);
     setToken(nextToken);
@@ -136,19 +140,21 @@ export default function App() {
   const deleteCurrentProfile=()=>{
     localStorage.removeItem('openingmaster.token');
     localStorage.removeItem('openingmaster.guest');
+    clearLearningHistory();
     setProfileOpen(false);
     setUser(null);
     setToken(null);
     setElo(defaultElo);
-    saveElo(defaultElo);
-    saveSM2({});
+    setScreen('library');
+    setPickerOpeningId(null);
+    setPickerVariationId(null);
     setSyncMessage('');
     setAuthOpen(true);
   };
 
   return (
     <div className="app-shell">
-      <ScoreHeader state={elo} dueCount={dueCount} sound={sound&&!isMuted()} locale={locale} onSound={toggleSound} onLocale={changeLocale}/>
+      <ScoreHeader state={elo} dueCount={dueCount} sound={sound} locale={locale} onSound={toggleSound} onLocale={changeLocale}/>
       <button className="account-button" onClick={()=>user?setProfileOpen(true):setAuthOpen(true)}>{user?.name || user?.username || (locale==='vi'?'Khách':'Guest')}</button>
       {syncMessage && <div className="sync-notice">{syncMessage}</div>}
       <main className="content">
@@ -210,14 +216,16 @@ export default function App() {
                 return (
                   <article className="opening-library-card" key={item.id}>
                     <button className="opening-card-main" type="button" onClick={()=>openOpeningPicker(item)}>
-                      <OpeningMiniBoard variation={previewVariation} openingName={item.name} locale={locale} orientation={item.color ?? 'w'}/>
+                      <OpeningMiniBoard variation={previewVariation} openingName={item.name} locale={locale} orientation={previewVariation.color ?? item.color ?? 'w'}/>
                       <span className="opening-card-copy">
                         <span className="opening-card-heading">
                           <strong>{item.name}{item.color === 'w' ? ' - WHITE' : ' - BLACK'}</strong>
                           <span className="eco">{item.eco}</span>
                         </span>
                         <span className="opening-card-moves">{previewMoves}</span>
-                        <span className="opening-card-variation-count">{t(locale,'opening_variation_count',{count:item.variations.length})}</span>
+                        <span className="opening-card-variation-count">
+                          {t(locale,item.variations.length===1?'opening_variation_count_single':'opening_variation_count',{count:item.variations.length})}
+                        </span>
                       </span>
                     </button>
                     <div className="opening-card-progress">
@@ -236,8 +244,8 @@ export default function App() {
             </div>
           </section>
         )}
-        {screen==='study' && <StudyScreen variation={variation} orientation={opening.color ?? 'w'} locale={locale}/>}
-        {screen==='memorize' && <MemorizeScreen variation={variation} openingColor={opening.color ?? 'w'} puzzles={tacticList.filter((item)=>item.openingId===openingId && item.variationId===variationId)} locale={locale} elo={elo} onElo={setElo} token={token} onSyncError={()=>setSyncMessage(locale==='vi'?'Tiến độ chưa đồng bộ lên máy chủ.':'Progress could not sync to the server.')}/>}
+        {screen==='study' && <StudyScreen key={variation.id} variation={variation} orientation={variation.color ?? opening.color ?? 'w'} locale={locale} onChooseVariation={()=>openOpeningPicker(opening)}/>}
+        {screen==='memorize' && <MemorizeScreen key={variation.id} variation={variation} openingColor={variation.color ?? opening.color ?? 'w'} puzzles={tacticList.filter((item)=>item.openingId===openingId && item.variationId===variationId)} locale={locale} elo={elo} onElo={setElo} token={token} onSyncError={()=>setSyncMessage(locale==='vi'?'Tiến độ chưa đồng bộ lên máy chủ.':'Progress could not sync to the server.')} onChooseVariation={()=>openOpeningPicker(opening)}/>}
         {screen==='leaderboard' && (
           <section className="card leaderboard">
             <h1>{locale==='vi'?'Bảng xếp hạng':'Leaderboard'}</h1>
